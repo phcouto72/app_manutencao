@@ -1,0 +1,70 @@
+# Sistema de Controle de Manutenção — TrueNAS SCALE 25.04 (Apps → Discover Apps → ⋮ → Install via YAML)
+#
+# ANTES DE COLAR NO TRUENAS, troque os valores em MAIÚSCULAS (veja TRUENAS-DEPLOY.md):
+#   POOL                  → nome do seu pool de discos (ex: tank)
+#   IP_DO_TRUENAS         → IP fixo do TrueNAS na rede (ex: 192.168.1.50)
+#   SENHA_DO_BANCO        → aparece 2 vezes (db e app) — use só letras e números
+#   SEGREDO_NEXTAUTH      → valor aleatório (só letras e números)
+#   SEGREDO_CRON          → aparece 2 vezes (app e cron) — só letras e números
+#
+# A imagem "app-manutencao:latest" é construída no próprio TrueNAS (passo 3 do guia),
+# por isso o "pull_policy: never": o TrueNAS não deve tentar baixá-la da internet.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: manutencao
+      POSTGRES_USER: manutencao
+      POSTGRES_PASSWORD: SENHA_DO_BANCO
+      TZ: America/Sao_Paulo
+    volumes:
+      - /mnt/POOL/apps/manutencao/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U manutencao -d manutencao"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    image: app-manutencao:latest
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://manutencao:SENHA_DO_BANCO@db:5432/manutencao?schema=public
+      NEXTAUTH_URL: http://IP_DO_TRUENAS:3000
+      NEXTAUTH_SECRET: SEGREDO_NEXTAUTH
+      CRON_SECRET: SEGREDO_CRON
+      TZ: America/Sao_Paulo
+      # E-mail dos avisos de preventiva (opcional — sem SMTP_HOST o sistema funciona, só não envia e-mail)
+      SMTP_HOST: ""
+      SMTP_PORT: "587"
+      SMTP_USER: ""
+      SMTP_PASS: ""
+      SMTP_FROM: "Manutencao <manutencao@seudominio.com.br>"
+    volumes:
+      # Fotos, notas fiscais e laudos anexados às OS
+      - /mnt/POOL/apps/manutencao/uploads:/app/uploads
+
+  # Chama a verificação de agendamentos todo dia às 08:00 (horário de Brasília),
+  # pela rede interna — não precisa de serviço externo como o cron-job.org.
+  cron:
+    image: alpine:3.20
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      CRON_SECRET: SEGREDO_CRON
+      TZ: "<-03>3"
+    command:
+      - sh
+      - -c
+      - |
+        echo "0 8 * * * wget -qO- 'http://app:3000/api/cron/verificar-agendamentos?secret=$${CRON_SECRET}' > /proc/1/fd/1 2>&1" > /etc/crontabs/root
+        exec crond -f -l 8

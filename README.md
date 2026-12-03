@@ -1,28 +1,21 @@
-# Sistema de Controle de Manutenção — Fase 1
+# Sistema de Controle de Manutenção
 
 Sistema web para controle de manutenção de equipamentos e estrutura predial da empresa.
 
-## O que já está pronto nesta fase
+## O que o sistema faz
 
-- **Modelo de dados completo** (`prisma/schema.prisma`), já estruturado para todas as fases
-  futuras do projeto: equipamentos, manutenções, estoque de peças, fornecedores, compras,
-  agendamentos e auditoria.
 - **Login seguro** com senha criptografada (bcrypt) e sessão via NextAuth.
-- **Perfis de usuário (papéis):** ADMIN, GESTOR, TECNICO, VISUALIZADOR — controlando quem pode
+- **Perfis de usuário:** ADMIN, GESTOR, TECNICO, VISUALIZADOR, controlando quem pode
   criar/editar/excluir e quem só consulta.
-- **Cadastro de equipamentos:** listagem, criação, edição, exclusão, com local, categoria,
-  fabricante, modelo, status operacional e nível de criticidade.
-- **Log de auditoria** básico (quem criou/editou/excluiu o quê).
-- **Painel inicial** com indicadores gerais.
+- **Equipamentos:** cadastro com local, categoria, fabricante, modelo, status e criticidade,
+  e etiqueta para impressão.
+- **Ordens de serviço** de equipamentos e predial, com checklist, anexos, peças usadas e histórico.
+- **Estoque de peças**, fornecedores e pedidos de compra.
+- **Planos preventivos e agendamentos**, com aviso automático por e-mail.
+- **Relatórios** com impressão em PDF e indicadores (MTBF, MTTR, custos).
+- **Configurações:** dados e logo da empresa, categorias, locais, usuários e log de auditoria.
 
-## O que vem nas próximas fases
-
-- Fase 2: Ordens de serviço de manutenção (equipamentos e predial) + histórico
-- Fase 3: Estoque de peças + fornecedores + compras
-- Fase 4: Agendamento de preventivas com aviso automático por e-mail
-- Fase 5: Relatórios com exportação/impressão em PDF + dashboard com indicadores (MTBF, MTTR, custos)
-
-## Como rodar localmente (para testar antes de subir no VPS)
+## Como rodar localmente (para testar)
 
 Pré-requisitos: Node.js 20+, PostgreSQL instalado (local ou Docker).
 
@@ -37,12 +30,14 @@ npm run dev
 Acesse `http://localhost:3000` — você será redirecionado para a tela de login.
 Use o e-mail e senha que apareceram no terminal após o `prisma:seed`.
 
-## Como colocar no ar no seu VPS (com EasyPanel)
+## Como colocar no ar no TrueNAS SCALE (rede local)
 
-Veja o arquivo **EASYPANEL-DEPLOY.md** — guia passo a passo específico para o seu caso,
-usando Docker através do EasyPanel, sem interferir no site que já está rodando no VPS.
+Veja o arquivo **TRUENAS-DEPLOY.md**: guia passo a passo para rodar o sistema como App no
+TrueNAS SCALE 25.04, com banco PostgreSQL, anexos em datasets do pool e verificação diária
+das preventivas. Os arquivos usados ficam na pasta `truenas/`.
 
-(O arquivo `DEPLOY.md` existe apenas como referência para um VPS sem nenhum painel instalado.)
+(Os arquivos `EASYPANEL-DEPLOY.md` e `DEPLOY.md` ficam como referência da instalação antiga
+em VPS.)
 
 ## Estrutura de pastas
 

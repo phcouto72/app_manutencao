@@ -167,6 +167,51 @@ O script baixa o código novo e reconstrói a imagem. Depois, em **Apps**, selec
 
   Dá para agendar esse comando em **System → Advanced → Cron Jobs** (usuário `root`).
 
+## HTTPS na rede interna (opcional)
+
+Para abrir o TrueNAS e o sistema com cadeado e sem aviso do navegador, usando um certificado
+gratuito do Let's Encrypt e um domínio cujo DNS esteja no Cloudflare:
+
+1. **DNS no Cloudflare:** crie registros `A` (modo *DNS only*) apontando para o IP do TrueNAS,
+   por exemplo `truenas.seudominio.com.br` e `manutencao.seudominio.com.br`.
+2. **Token do Cloudflare:** em *My Profile → API Tokens → Create Token*, use o modelo
+   *Edit zone DNS*, limitado à zona do domínio, e acrescente a permissão *Zone: Read*.
+3. **TrueNAS:** em *Credentials → Certificates*:
+   - em *ACME DNS-Authenticators*, adicione um do tipo `cloudflare` e cole o token só no campo *API Token*;
+   - crie um CSR com os dois nomes, como *Common Name* e *Subject Alternative Names*;
+   - crie o certificado ACME a partir do CSR, no diretório de produção do Let's Encrypt.
+   O TrueNAS renova esse certificado sozinho.
+4. **Tela do TrueNAS:** em *System → General Settings → GUI*, escolha o novo certificado.
+5. **Sistema de Manutenção:** copie [`truenas/nginx-https.conf`](truenas/nginx-https.conf)
+   para `/mnt/POOL/apps/manutencao/nginx.conf` e ajuste os nomes. No YAML do app:
+   - mude o `NEXTAUTH_URL` para `https://manutencao.seudominio.com.br:8443`;
+   - remova o bloco `ports` do `app`;
+   - acrescente o serviço abaixo:
+
+   ```yaml
+     proxy:
+       image: nginx:1.27-alpine
+       restart: unless-stopped
+       depends_on:
+         - app
+       ports:
+         - "8443:8443"
+         - "3000:3000"
+       volumes:
+         - /mnt/POOL/apps/manutencao/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+         - /etc/certificates:/certs:ro
+       command:
+         - sh
+         - -c
+         - nginx -g 'daemon off;' & while sleep 21600; do nginx -s reload; done
+   ```
+
+   O nginx relê o certificado a cada 6 horas, então as renovações entram sozinhas. O
+   endereço antigo `http://IP:3000` passa a redirecionar para o HTTPS.
+6. **Roteador:** se os nomes não resolverem dentro da rede, o DNS do roteador está barrando
+   nomes públicos que apontam para IPs internos (proteção contra *DNS rebinding*). No
+   OPNsense, cadastre os dois nomes em *Services → Unbound DNS → Overrides*.
+
 ## Problemas comuns
 
 | Sintoma | O que fazer |
